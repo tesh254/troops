@@ -1,75 +1,63 @@
 package main
 
 import (
-	"flag"
 	"fmt"
 	"os"
-	"strings"
 
+	"github.com/spf13/cobra"
 	"github.com/tesh254/troops/pkg/config"
 	"github.com/tesh254/troops/pkg/resolver"
 )
 
-type arrayFlags []string
-
-func (i *arrayFlags) String() string {
-	return strings.Join(*i, ", ")
-}
-
-func (i *arrayFlags) Set(value string) error {
-	*i = append(*i, value)
-	return nil
-}
+var (
+	apiBase      string
+	apiKey       string
+	provider     string
+	modelMapPath string
+	overrides    []string
+	prompt       string
+)
 
 func main() {
+	var rootCmd = &cobra.Command{
+		Use:   "troops",
+		Short: "Troops CLI - Orchestrate your AI agent army",
+	}
+
 	// Root flags
-	apiBase := flag.String("api-base", "", "OpenAI-compatible API base URL")
-	apiKey := flag.String("api-key", "", "API key")
-	provider := flag.String("provider", "", "Default provider")
-	modelMapPath := flag.String("model-map", "troops/models.yaml", "Path to model mapping file")
+	rootCmd.PersistentFlags().StringVar(&apiBase, "api-base", "", "OpenAI-compatible API base URL")
+	rootCmd.PersistentFlags().StringVar(&apiKey, "api-key", "", "API key")
+	rootCmd.PersistentFlags().StringVar(&provider, "provider", "", "Default provider")
+	rootCmd.PersistentFlags().StringVar(&modelMapPath, "model-map", "troops/models.yaml", "Path to model mapping file")
+	rootCmd.PersistentFlags().StringArrayVar(&overrides, "override-model", []string{}, "Override model for task type (task_type=model_name)")
 
-	var overrides arrayFlags
-	flag.Var(&overrides, "override-model", "Override model for task type (task_type=model_name)")
-
-	// Subcommand flags
-	agentCmd := flag.NewFlagSet("agent", flag.ExitOnError)
-	agentRunPrompt := agentCmd.String("prompt", "", "Task prompt for the agent")
-
-	flag.Parse()
-
-	args := flag.Args()
-	if len(args) == 0 {
-		printUsage()
-		return
+	var agentCmd = &cobra.Command{
+		Use:   "agent",
+		Short: "Manage and run agents",
 	}
 
-	command := args[0]
-	switch command {
-	case "agent":
-		if len(args) < 2 || args[1] != "run" {
-			fmt.Println("Usage: troops agent run --prompt \"...\"")
-			return
-		}
-		agentCmd.Parse(args[2:])
-		if *agentRunPrompt == "" {
-			fmt.Println("Error: --prompt is required for agent run")
-			return
-		}
-		handleAgentRun(*modelMapPath, overrides, *provider, *apiBase, *apiKey, *agentRunPrompt)
-	default:
-		fmt.Printf("Unknown command: %s\n", command)
-		printUsage()
+	var runCmd = &cobra.Command{
+		Use:   "run",
+		Short: "Run a task with sub-agents",
+		Run: func(cmd *cobra.Command, args []string) {
+			if prompt == "" {
+				fmt.Println("Error: --prompt is required")
+				os.Exit(1)
+			}
+			handleAgentRun(modelMapPath, overrides, provider, apiBase, apiKey, prompt)
+		},
 	}
-}
 
-func printUsage() {
-	fmt.Println("Troops CLI - Orchestrate your AI agent army")
-	fmt.Println("\nUsage:")
-	fmt.Println("  troops [flags] [command]")
-	fmt.Println("\nCommands:")
-	fmt.Println("  agent run    Run a task with sub-agents")
-	fmt.Println("\nFlags:")
-	flag.PrintDefaults()
+	runCmd.Flags().StringVar(&prompt, "prompt", "", "Task prompt for the agent")
+	runCmd.MarkFlagRequired("prompt")
+
+	agentCmd.AddCommand(runCmd)
+	rootCmd.AddCommand(agentCmd)
+
+	if err := rootCmd.Execute(); err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
 }
 
 func handleAgentRun(modelMapPath string, overrides []string, defaultProvider, apiBase, apiKey, prompt string) {
