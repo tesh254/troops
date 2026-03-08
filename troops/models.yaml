@@ -1,0 +1,25 @@
+defaults:
+  provider: openai
+  streaming: true
+
+tasks:
+  feature_dev:
+    provider: openai
+    model: gpt-4.1
+    temperature: 0.4
+  unit_tests:
+    provider: openai
+    model: gpt-4o-mini
+    temperature: 0.2
+  qa_plan:
+    provider: deepseek
+    model: deepseek-chat
+    temperature: 0.3
+  code_review:
+    provider: anthropic
+    model: claude-3.5-sonnet
+    temperature: 0.2
+  doc_gen:
+    provider: openai
+    model: gpt-4o-mini
+    temperature: 0.5
