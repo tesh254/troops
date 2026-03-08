@@ -10,35 +10,50 @@ import (
 )
 
 var (
-	apiBase      string
-	apiKey       string
-	provider     string
+	// apiBase is the OpenAI-compatible base URL for the LLM provider.
+	apiBase string
+	// apiKey is the secret key for authenticating with the LLM provider.
+	apiKey string
+	// provider is the default AI service provider (e.g., openai, anthropic).
+	provider string
+	// modelMapPath is the filesystem path to the YAML model mapping file.
 	modelMapPath string
-	overrides    []string
-	prompt       string
+	// overrides contains user-provided task=model pairs to override settings at runtime.
+	overrides []string
+	// prompt is the task description provided for the agent to execute.
+	prompt string
 )
 
 func main() {
+	// rootCmd represents the base command when called without any subcommands.
 	var rootCmd = &cobra.Command{
 		Use:   "troops",
 		Short: "Troops CLI - Orchestrate your AI agent army",
+		Long: `Troops is a powerful CLI tool designed to orchestrate multiple AI sub-agents.
+It uses a sophisticated model mapping system to automatically select the
+best model and provider for each specific task type, ensuring optimal
+performance and cost-efficiency.`,
 	}
 
-	// Root flags
+	// Persistent flags are available to every command within the application.
 	rootCmd.PersistentFlags().StringVar(&apiBase, "api-base", "", "OpenAI-compatible API base URL")
 	rootCmd.PersistentFlags().StringVar(&apiKey, "api-key", "", "API key")
 	rootCmd.PersistentFlags().StringVar(&provider, "provider", "", "Default provider")
 	rootCmd.PersistentFlags().StringVar(&modelMapPath, "model-map", "troops/models.yaml", "Path to model mapping file")
 	rootCmd.PersistentFlags().StringArrayVar(&overrides, "override-model", []string{}, "Override model for task type (task_type=model_name)")
 
+	// agentCmd groups together agent-related subcommands.
 	var agentCmd = &cobra.Command{
 		Use:   "agent",
 		Short: "Manage and run agents",
 	}
 
+	// runCmd triggers the execution of a task using the agent orchestration logic.
 	var runCmd = &cobra.Command{
 		Use:   "run",
 		Short: "Run a task with sub-agents",
+		Long: `Resolves the best models for various sub-tasks based on the configured model map
+and executes the provided prompt.`,
 		Run: func(cmd *cobra.Command, args []string) {
 			if prompt == "" {
 				fmt.Println("Error: --prompt is required")
@@ -48,18 +63,22 @@ func main() {
 		},
 	}
 
+	// Local flags only apply to the specific command.
 	runCmd.Flags().StringVar(&prompt, "prompt", "", "Task prompt for the agent")
 	runCmd.MarkFlagRequired("prompt")
 
 	agentCmd.AddCommand(runCmd)
 	rootCmd.AddCommand(agentCmd)
 
+	// Execute adds all child commands to the root command and sets flags appropriately.
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Println(err)
 		os.Exit(1)
 	}
 }
 
+// handleAgentRun orchestrates the process of loading configuration, resolving models,
+// and preparing the environment for agent execution.
 func handleAgentRun(modelMapPath string, overrides []string, defaultProvider, apiBase, apiKey, prompt string) {
 	// Load config
 	cfg, err := config.LoadModelMap(modelMapPath)
